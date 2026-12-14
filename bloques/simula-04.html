@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tierra, Luna y Sol</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1026;--panel:#161d40;--panel2:#212a57;--line:#36427d;--text:#f3f5ff;--muted:#c3c9ee;--accent:#ffcc33;--ok:#38d27f;--bad:#ff7a7a;--hint:#7cc8ff}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:18px;line-height:1.45}
+.app{max-width:900px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:1.45rem;margin:0}
+.stars{background:var(--panel2);padding:6px 14px;border-radius:999px;font-weight:800;color:var(--accent)}
+.levels{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.lv{flex:1 1 150px;text-align:center}
+.lv small{display:block;color:var(--muted);font-size:.8rem}
+.lv.active{border-color:var(--accent);background:#3a3410}
+button{font:inherit;cursor:pointer;border:2px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:10px 14px;min-height:48px}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);color:#1a1300;border-color:var(--accent);font-weight:800}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:12px 0}
+.stage svg{width:100%;height:auto;max-height:68vh;display:block;background:#050816;border-radius:16px;touch-action:manipulation}
+.feedback{min-height:1.5em;font-weight:700;margin:8px 0}
+.feedback.ok{color:var(--ok)}.feedback.bad{color:var(--bad)}.feedback.hint{color:var(--hint)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.opt:disabled{opacity:1;cursor:default}
+.opt.right{border-color:var(--ok);background:#124a30}
+.opt.wrong{border-color:var(--bad);background:#4a1c22;opacity:.8}
+.q{font-weight:800;font-size:1.1rem;margin:4px 0 10px}
+.qnum{color:var(--muted);margin:0;font-size:.9rem}
+.next{margin-top:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tray{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px}
+.chip.sel{border-color:var(--accent);background:#3a3410}
+.dot{width:16px;height:16px;border-radius:50%;display:inline-block}
+.counter{font-weight:700;color:var(--muted)}
+.done{text-align:center}
+.done .big{font-size:2.4rem;margin:4px 0}
+svg .hit{cursor:pointer}
+svg text{font-family:inherit}
+</style>
+<style>
+input[type=range]{width:100%;height:36px;accent-color:#ffcc33}
+.status{font-size:1.15rem;font-weight:800;color:var(--accent);margin:6px 0}
+.task{border-left:4px solid var(--accent)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🌍 Simulación 3: Tierra, Luna y Sol</h1>
+    <div class="stars" id="stars" aria-label="Estrellas ganadas">⭐ 0 / 9</div>
+  </header>
+  <nav class="levels" aria-label="Niveles">
+    <button class="lv" data-l="1">Nivel 1<small>El día y la noche</small></button>
+    <button class="lv" data-l="2">Nivel 2<small>Fases de la Luna</small></button>
+    <button class="lv" data-l="3">Nivel 3<small>Eclipses</small></button>
+  </nav>
+  <div class="card" id="instr"></div>
+  <div id="controls"></div>
+  <div class="stage"><svg id="sky" viewBox="0 0 600 400" role="img" aria-label="Vista desde arriba del Sol, la Tierra y la Luna"></svg></div>
+  <div id="task"></div>
+  <div id="quiz"></div>
+</div>
+<script>
+const NS="http://www.w3.org/2000/svg",svg=document.getElementById('sky');
+const $=id=>document.getElementById(id);
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);(parent||svg).appendChild(e);return e;}
+function txt(x,y,s,attrs,parent){const t=el('text',Object.assign({x,y,'text-anchor':'middle','font-size':15,'font-weight':700,fill:'#fff',stroke:'#050816','stroke-width':3,'paint-order':'stroke'},attrs||{}),parent);t.textContent=s;return t;}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function instr(html){$('instr').innerHTML=html;}
+const cd=(a,b)=>Math.abs(((a-b)%360+540)%360-180); // distancia entre ángulos
+const bgStars=Array.from({length:70},()=>[Math.random()*600,Math.random()*400,Math.random()*1.2+.3]);
+function sky(){svg.innerHTML='';bgStars.forEach(([x,y,r])=>el('circle',{cx:x,cy:y,r,fill:'#fff',opacity:.45}));}
+function sun(cx,r,rayTo){
+  el('circle',{cx,cy:200,r:r+14,fill:'#ffb300',opacity:.25});el('circle',{cx,cy:200,r,fill:'#ffc93c'});
+  [-120,-60,0,60,120].forEach(dy=>el('line',{x1:cx+r+12,y1:200+dy,x2:rayTo,y2:200+dy,stroke:'#ffe27a','stroke-width':2,opacity:.35,'stroke-dasharray':'10 8'}));
+  txt(Math.max(30,cx+r-30),200-r-14>14?200-r-14:390,'Sol ☀️ (luz →)',{fill:'#ffe27a','text-anchor':'start'});
+}
+let raf=null;
+function startAnim(step){stopAnim();let last=performance.now();const f=t=>{step(Math.min((t-last)/1000,.1));last=t;if(raf!==null)raf=requestAnimationFrame(f);};raf=requestAnimationFrame(f);}
+function stopAnim(){if(raf)cancelAnimationFrame(raf);raf=null;}
+
+function runQuiz(box,qs,done){
+  let i=0,mistakes=0;
+  function show(){
+    const q=qs[i];let tries=0;const hs=[].concat(q.h||'Vuelve a observar la simulación.');
+    box.innerHTML=`<div class="card"><p class="qnum">Pregunta ${i+1} de ${qs.length}</p><p class="q">${q.q}</p><div class="opts"></div><p class="feedback" aria-live="polite"></p><div class="next"></div></div>`;
+    const opts=box.querySelector('.opts'),fb=box.querySelector('.feedback'),nx=box.querySelector('.next');
+    shuffle(q.o.map((t,k)=>({t,k}))).forEach(({t,k})=>{
+      const b=document.createElement('button');b.className='opt';b.textContent=t;
+      b.onclick=()=>{
+        if(k===0){
+          b.classList.add('right');opts.querySelectorAll('button').forEach(x=>x.disabled=true);
+          fb.className='feedback ok';fb.textContent='✅ ¡Correcto! '+(q.e||'');
+          const n=document.createElement('button');n.className='primary';n.textContent=i<qs.length-1?'Siguiente →':'Terminar ✔';
+          n.onclick=()=>{i++;i<qs.length?show():done(mistakes);};nx.appendChild(n);n.focus();
+        }else{
+          b.classList.add('wrong');b.disabled=true;mistakes++;
+          fb.className='feedback hint';fb.textContent='💡 Pista: '+hs[Math.min(tries++,hs.length-1)];
+        }
+      };
+      opts.appendChild(b);
+    });
+  }
+  show();
+}
+
+
+// Retos de "mover y comprobar": t.ok() dice si la posición es correcta; t.h son las pistas en orden
+function runTasks(tasks,done){
+  let i=0,mistakes=0;
+  function show(){
+    const t=tasks[i];let tries=0;const hs=[].concat(t.h);
+    $('task').innerHTML=`<div class="card task"><p class="qnum">Reto ${i+1} de ${tasks.length}</p><p class="q">${t.txt}</p>
+      <button class="primary" id="chk">✔ Comprobar</button><p class="feedback" id="tfb" aria-live="polite"></p><div class="next" id="tnx"></div></div>`;
+    $('chk').onclick=()=>{
+      const fb=$('tfb');
+      if(t.ok()){
+        $('chk').disabled=true;fb.className='feedback ok';fb.textContent='✅ ¡Lo lograste! '+t.e;
+        const b=document.createElement('button');b.className='primary';b.textContent=i<tasks.length-1?'Siguiente reto →':'Ir a las preguntas →';
+        b.onclick=()=>{i++;if(i<tasks.length)show();else{$('task').innerHTML='';done(mistakes);}};$('tnx').appendChild(b);b.focus();
+      }else{mistakes++;fb.className='feedback hint';fb.textContent='💡 Todavía no. Pista: '+hs[Math.min(tries++,hs.length-1)];}
+    };
+  }
+  show();
+}
+
+// ---------- Niveles ----------
+const S={stars:[0,0,0],unlocked:1,cur:1};
+const starsFor=m=>m===0?3:m<=2?2:1;
+const badges=["Guardián del día y la noche","Cazador de lunas","Experto en eclipses"];
+function updateNav(){
+  document.querySelectorAll('.lv').forEach(b=>{
+    const l=+b.dataset.l;b.disabled=l>S.unlocked;b.classList.toggle('active',l===S.cur);
+    const s=S.stars[l-1];b.firstChild.textContent=(l>S.unlocked?'🔒 ':'')+'Nivel '+l+(s?' '+'⭐'.repeat(s):'');
+  });
+  $('stars').textContent='⭐ '+S.stars.reduce((a,b)=>a+b,0)+' / 9';
+}
+function go(l){stopAnim();S.cur=l;updateNav();$('controls').innerHTML='';$('task').innerHTML='';$('quiz').innerHTML='';[level1,level2,level3][l-1]();}
+function finish(l,m){
+  const s=starsFor(m);S.stars[l-1]=Math.max(S.stars[l-1],s);S.unlocked=Math.max(S.unlocked,Math.min(3,l+1));updateNav();
+  const total=S.stars.reduce((a,b)=>a+b,0),last=l===3;
+  $('quiz').innerHTML=`<div class="card done"><p class="big">${'⭐'.repeat(s)}${'☆'.repeat(3-s)}</p>
+   <p><b>¡Nivel ${l} completado!</b> Insignia: 🏅 <b>${badges[l-1]}</b></p>
+   <p>${m===0?'¡Perfecto, sin errores!':'Tuviste '+m+' intento(s) fallido(s). Puedes repetir el nivel para ganar más estrellas.'}</p>
+   ${last?`<p>🚀 <b>¡Terminaste la simulación!</b> Total: ${total} de 9 estrellas.</p>`:''}
+   <div class="row" style="justify-content:center">
+    <button onclick="go(${l})">↺ Repetir nivel</button>
+    ${last?'':`<button class="primary" onclick="go(${l+1})">Ir al nivel ${l+1} →</button>`}
+   </div></div>`;
+  $('quiz').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+// Los retos van primero; las preguntas después. Las estrellas cuentan los errores de ambos.
+function retosYPreguntas(l,tasks,qs){runTasks(tasks,m1=>runQuiz($('quiz'),qs,m2=>finish(l,m1+m2)));}
+
+// Nivel 1: rotación de la Tierra (vista desde arriba del polo norte)
+function level1(){
+  instr(`<b>Nivel 1 – El día y la noche.</b> Estás mirando la Tierra desde arriba del Polo Norte. Mueve el control para hacerla girar y observa dónde queda <b>Panamá</b> 📍. La mitad que mira al Sol tiene día; la otra mitad, noche.`);
+  $('controls').innerHTML=`<div class="card"><label for="hr"><b>Haz girar la Tierra</b></label>
+    <input type="range" id="hr" min="0" max="23.75" step="0.25" value="9">
+    <div class="row"><button id="play">▶ Girar sola</button></div><p class="status" id="st" aria-live="polite"></p></div>`;
+  const EX=400,ER=120;
+  const draw=h=>{
+    sky();sun(-60,120,EX-ER-10);
+    const g=el('g',{transform:`rotate(${-h*15},${EX},200)`});
+    el('circle',{cx:EX,cy:200,r:ER,fill:'#2a6fd6'},g);
+    [[60,40,34,20],[-30,70,40,24],[150,55,30,26],[-120,50,44,22],[100,85,22,14]].forEach(([a,d,rx,ry])=>{
+      const r=a*Math.PI/180;el('ellipse',{cx:EX+d*Math.cos(r),cy:200-d*Math.sin(r),rx,ry,fill:'#3fae5a',transform:`rotate(${-a},${EX+d*Math.cos(r)},${200-d*Math.sin(r)})`},g);});
+    el('circle',{cx:EX,cy:200,r:16,fill:'#eef6ff'},g); // Polo Norte
+    el('circle',{cx:EX+ER-14,cy:200,r:9,fill:'#ff3b3b',stroke:'#fff','stroke-width':3},g);
+    el('path',{d:`M${EX},${200-ER} A${ER},${ER} 0 0 1 ${EX},${200+ER} Z`,fill:'#000',opacity:.55});
+    const a=h*15*Math.PI/180;txt(EX+(ER+30)*Math.cos(a),200-(ER+30)*Math.sin(a)+5,'Panamá');
+    txt(EX-60,360,'DÍA',{fill:'#ffe27a'});txt(EX+60,360,'NOCHE',{fill:'#9fb0ff'});
+    const hh=Math.floor(h),mm=Math.round((h-hh)*60);
+    const st=Math.abs(h-6)<=.5?'Amanecer 🌅':Math.abs(h-18)<=.5?'Atardecer 🌇':(h>6&&h<18)?'Día ☀️':'Noche 🌙';
+    $('st').textContent=`🕐 Hora en Panamá: ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} – ${st}`;
+  };
+  const hr=$('hr');let playing=false;
+  hr.oninput=()=>draw(+hr.value);
+  $('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'⏸ Detener':'▶ Girar sola';
+    if(playing)startAnim(dt=>{hr.value=((+hr.value+dt*3)%24).toFixed(2);draw(+hr.value);});else stopAnim();};
+  draw(+hr.value);
+  const hrs=t=>cd(+hr.value*15,t*15)/15;
+  retosYPreguntas(1,[
+    {txt:'Gira la Tierra hasta que en Panamá sea <b>mediodía</b> (12:00).',ok:()=>hrs(12)<=1,h:['Al mediodía, Panamá mira directamente hacia el Sol.','Pon a Panamá justo en el centro de la parte iluminada, del lado del Sol.'],e:'Al mediodía el Sol queda justo enfrente.'},
+    {txt:'Ahora gírala hasta que en Panamá sea <b>medianoche</b> (00:00).',ok:()=>hrs(0)<=1,h:['A medianoche, Panamá está lo más lejos posible del Sol.','Pon a Panamá en el centro de la parte oscura.'],e:'A medianoche Panamá está del lado contrario al Sol.'},
+    {txt:'Por último, busca el <b>amanecer</b> (06:00): Panamá está pasando de la noche al día.',ok:()=>hrs(6)<=.75,h:['La Tierra gira en sentido contrario a las agujas del reloj ↺.','Busca el borde entre la noche y el día, en la parte de arriba.'],e:'Al amanecer, Panamá está entrando en la zona iluminada.'}
+  ],[
+    {q:'¿Por qué existen el día y la noche?',o:['Porque la Tierra gira sobre sí misma','Porque el Sol se apaga en la noche','Porque la Luna tapa al Sol','Porque la Tierra se aleja del Sol'],h:['Piensa en lo que hiciste con el control.'],e:'Ese movimiento se llama rotación.'},
+    {q:'¿Cuánto tarda la Tierra en dar una vuelta completa sobre sí misma?',o:['24 horas (1 día)','365 días','1 hora','1 mes'],h:['Mira el reloj de la simulación: ¿cuántas horas tiene una vuelta completa?'],e:'Por eso un día dura 24 horas.'}
+  ]);
+}
+
+// Vista de arriba con Sol, Tierra y Luna. th = ángulo de fase: 0 = luna nueva, 180 = luna llena
+const EX=270,MO=130;
+const phaseNames=['Luna nueva','Luna creciente','Cuarto creciente','Gibosa creciente','Luna llena','Gibosa menguante','Cuarto menguante','Luna menguante'];
+function moonPos(th){const a=(180+th)*Math.PI/180;return [EX+MO*Math.cos(a),200-MO*Math.sin(a)];}
+function topView(th){
+  sky();sun(-40,60,EX-MO-20);
+  el('circle',{cx:EX,cy:200,r:MO,fill:'none',stroke:'#3a4686','stroke-width':1.5,'stroke-dasharray':'6 6'});
+  el('circle',{cx:EX,cy:200,r:28,fill:'#2a6fd6'});
+  el('path',{d:`M${EX},172 A28,28 0 0 1 ${EX},228 Z`,fill:'#000',opacity:.55});
+  txt(EX,250,'Tierra');
+  const [mx,my]=moonPos(th);
+  el('circle',{cx:mx,cy:my,r:14,fill:'#3b3b46'});
+  el('path',{d:`M${mx},${my-14} A14,14 0 0 0 ${mx},${my+14} Z`,fill:'#f2f2f2'});
+  txt(mx,my-22,'Luna');
+}
+// Luna como se ve desde la Tierra (hemisferio norte): parte iluminada según la fase
+function phaseView(th,cx,cy,r,color){
+  el('circle',{cx,cy,r,fill:'#2b2b33',stroke:'#555','stroke-width':1});
+  const t=((th%360)+360)%360,rx=Math.abs(r*Math.cos(t*Math.PI/180)),wax=t<180;
+  const crescent=wax?t<90:t>270;
+  const edge=wax?1:0,term=wax?(crescent?0:1):(crescent?1:0);
+  el('path',{d:`M${cx},${cy-r} A${r},${r} 0 0 ${edge} ${cx},${cy+r} A${rx},${r} 0 0 ${term} ${cx},${cy-r} Z`,fill:color||'#f2f2f2'});
+}
+function cornerLabel(s){txt(530,26,s,{'font-size':13,fill:'#c3c9ee'});}
+
+// Nivel 2: fases de la Luna
+function level2(){
+  instr(`<b>Nivel 2 – Las fases de la Luna.</b> Mueve la Luna en su órbita. A la izquierda ves todo desde el espacio; en la esquina, <b>cómo se ve la Luna desde la Tierra</b>. La Luna siempre tiene una mitad iluminada por el Sol, pero no siempre la vemos completa.`);
+  $('controls').innerHTML=`<div class="card"><label for="mv"><b>Mueve la Luna</b></label>
+    <input type="range" id="mv" min="0" max="359" step="1" value="45"><p class="status" id="st" aria-live="polite"></p></div>`;
+  const mv=$('mv');
+  const draw=()=>{const th=+mv.value;topView(th);cornerLabel('Vista desde la Tierra');phaseView(th,530,90,48);
+    $('st').textContent='🌙 '+phaseNames[Math.round(th/45)%8];};
+  mv.oninput=draw;draw();
+  retosYPreguntas(2,[
+    {txt:'Mueve la Luna hasta ver <b>Luna llena</b> 🌕.',ok:()=>cd(+mv.value,180)<=15,h:['En Luna llena vemos completa la cara iluminada.','La Tierra debe quedar entre el Sol y la Luna.'],e:'La Luna está del lado contrario al Sol, y vemos toda su cara iluminada.'},
+    {txt:'Ahora busca la <b>Luna nueva</b> 🌑 (casi no se ve).',ok:()=>cd(+mv.value,0)<=15,h:['En Luna nueva, la cara iluminada mira hacia el Sol, no hacia nosotros.','Pon la Luna entre la Tierra y el Sol.'],e:'La cara iluminada da hacia el Sol y desde la Tierra vemos la cara oscura.'},
+    {txt:'Por último, forma el <b>cuarto creciente</b> 🌓 (media luna iluminada a la derecha).',ok:()=>cd(+mv.value,90)<=15,h:['Está a un cuarto de vuelta después de la Luna nueva.','Desde la Luna nueva, avanza en sentido contrario a las agujas del reloj ↺ un cuarto de vuelta.'],e:'Vemos la mitad de la cara iluminada.'}
+  ],[
+    {q:'¿Por qué brilla la Luna?',o:['Porque refleja la luz del Sol','Porque tiene luz propia','Porque es de fuego','Porque la ilumina la Tierra'],h:['Observa de dónde viene la luz en la simulación.'],e:'La Luna no tiene luz propia.'},
+    {q:'¿Cuánto tarda la Luna en pasar por todas sus fases?',o:['Cerca de un mes (29,5 días)','Un día','Un año','Una hora'],h:['Es lo que tarda la Luna en dar una vuelta a la Tierra.','La palabra "mes" viene de la Luna.'],e:'Por eso los calendarios antiguos se basaban en la Luna.'}
+  ]);
+}
+
+// Nivel 3: eclipses
+function level3(){
+  instr(`<b>Nivel 3 – Eclipses.</b> Un eclipse ocurre cuando el Sol, la Tierra y la Luna quedan <b>en línea</b> y uno le hace sombra a otro. Mueve la Luna y busca los dos tipos de eclipse.`);
+  $('controls').innerHTML=`<div class="card"><label for="mv"><b>Mueve la Luna</b></label>
+    <input type="range" id="mv" min="0" max="359" step="1" value="120"><p class="status" id="st" aria-live="polite"></p></div>`;
+  const mv=$('mv'),TOL=7;
+  const draw=()=>{
+    const th=+mv.value;topView(th);const [mx,my]=moonPos(th);
+    if(cd(th,0)<=TOL){
+      el('polygon',{points:`${mx},${my-14} ${mx},${my+14} ${EX-24},${200+6} ${EX-24},${200-6}`,fill:'#000',opacity:.6});
+      el('circle',{cx:EX-26,cy:200,r:6,fill:'#000'});
+      cornerLabel('Vista desde la Tierra');el('circle',{cx:530,cy:90,r:48,fill:'#ffc93c'});el('circle',{cx:530,cy:90,r:47,fill:'#111'});
+      el('circle',{cx:530,cy:90,r:52,fill:'none',stroke:'#ffe27a','stroke-width':4,opacity:.7});
+      $('st').textContent='🌑 ¡Eclipse de Sol! La Luna tapa al Sol.';
+    }else if(cd(th,180)<=TOL){
+      el('polygon',{points:`${EX},172 ${EX},228 ${mx+30},${200+16} ${mx+30},${200-16}`,fill:'#000',opacity:.55});
+      el('circle',{cx:mx,cy:my,r:14,fill:'#b5472c'});
+      cornerLabel('Vista desde la Tierra');el('circle',{cx:530,cy:90,r:48,fill:'#b5472c'});
+      $('st').textContent='🔴 ¡Eclipse de Luna! La sombra de la Tierra cubre a la Luna.';
+    }else{cornerLabel('Vista desde la Tierra');phaseView(th,530,90,48);$('st').textContent='Sin eclipse: no están en línea.';}
+  };
+  mv.oninput=draw;draw();
+  retosYPreguntas(3,[
+    {txt:'Forma un <b>eclipse de Sol</b> 🌑☀️.',ok:()=>cd(+mv.value,0)<=TOL,h:['La Luna tiene que tapar al Sol.','Pon la Luna exactamente entre el Sol y la Tierra.'],e:'La sombra de la Luna cae sobre la Tierra.'},
+    {txt:'Ahora forma un <b>eclipse de Luna</b> 🔴.',ok:()=>cd(+mv.value,180)<=TOL,h:['La sombra de la Tierra tiene que caer sobre la Luna.','Pon la Tierra exactamente entre el Sol y la Luna.'],e:'La Luna se ve rojiza dentro de la sombra de la Tierra.'}
+  ],[
+    {q:'En un eclipse de Sol, ¿quién queda en medio?',o:['La Luna','La Tierra','El Sol'],h:['Recuerda dónde pusiste la Luna en el primer reto.'],e:'La Luna queda entre el Sol y la Tierra.'},
+    {q:'En un eclipse de Luna, ¿qué sombra cubre a la Luna?',o:['La sombra de la Tierra','La sombra del Sol','La sombra de una nube','La sombra de Marte'],h:['¿Quién quedó en medio en el segundo reto?'],e:'La Tierra queda en medio y le hace sombra a la Luna.'},
+    {q:'¿Por qué no hay eclipses todos los meses?',o:['Porque la órbita de la Luna está un poco inclinada y casi nunca quedan exactamente en línea','Porque la Luna se apaga algunos meses','Porque el Sol se mueve muy rápido'],h:['Los tres tienen que quedar perfectamente en línea, y eso es raro.'],e:'Desde un lado, la órbita de la Luna se ve un poco inclinada respecto a la de la Tierra.'}
+  ]);
+}
+
+document.querySelectorAll('.lv').forEach(b=>b.onclick=()=>go(+b.dataset.l));
+go(1);
+</script>
+</body>
+</html>
+<script>(function(){function s(){parent.postMessage({bloqueAltura:Math.ceil(document.documentElement.getBoundingClientRect().height)},"*")}addEventListener("load",s);addEventListener("resize",s);if(window.ResizeObserver)new ResizeObserver(s).observe(document.body);s()})()</script>

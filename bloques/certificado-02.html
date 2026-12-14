@@ -1,0 +1,50 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mi certificado</title><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap" rel="stylesheet"><style>
+*{box-sizing:border-box}body{margin:0;background:#0a0d26;color:#eef0ff;font-family:'Nunito',Arial,sans-serif;padding:8px 0 24px}
+.w{max-width:760px;margin:0 auto;padding:0 12px}
+h2{font-size:26px;margin:8px 0 12px}
+.card{background:#151a40;border:1px solid #2b326b;border-radius:16px;padding:16px 18px;margin-bottom:16px}
+.card p{margin:0 0 8px;font-size:17px;line-height:1.5}
+label{font-weight:800;font-size:17px;display:block;margin-bottom:6px}
+input{width:100%;max-width:380px;padding:12px 14px;font:inherit;font-size:18px;border-radius:10px;border:2px solid #5b64c9;background:#0a0d26;color:#fff}
+button{margin-top:12px;padding:13px 22px;font:inherit;font-weight:800;font-size:18px;border:0;border-radius:999px;background:#ffd23f;color:#1a1440;cursor:pointer}
+button:hover{background:#ffe27a}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #ff7ac6;outline-offset:2px}
+.note{font-size:14px;color:#c3c8f5;margin:10px 0 0}
+#out{margin-top:6px;text-align:center}#out img{width:100%;max-width:720px;height:auto;border-radius:10px;border:2px solid #ffd23f}
+#out a{display:inline-block;margin-top:10px;padding:12px 20px;border-radius:999px;background:#2fd5a0;color:#06251c;font-weight:800;text-decoration:none}
+#err{color:#ffb3b3;font-weight:700;margin-top:8px;min-height:22px}
+</style></head><body><div class="w">
+<h2>🏅 Mi certificado</h2>
+<div class="card"><p id="intro">¿Obtuviste 7 o más respuestas correctas? Escribe tu nombre y genera tu certificado.</p>
+<label id="lab" for="nm">Nombre y apellido</label><input id="nm" maxlength="40" autocomplete="off">
+<br><button id="go" type="button">Generar mi certificado</button>
+<div id="err" role="alert"></div><div id="out" aria-live="polite"></div>
+
+<p class="note">🔒 Tu nombre solo se usa en tu pantalla para armar el certificado. No se guarda ni se envía a ningún lado.</p></div>
+</div>
+<script>
+(function(){var nm=document.getElementById('nm'),go=document.getElementById('go'),err=document.getElementById('err'),out=document.getElementById('out');
+var form=['intro','lab','nm','go','err','aviso'].map(function(i){return document.getElementById(i);});
+function draw(name){var W=1200,H=850,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
+var g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#14185a');g.addColorStop(1,'#3b1a6e');x.fillStyle=g;x.fillRect(0,0,W,H);
+for(var i=0;i<90;i++){x.fillStyle='rgba(255,255,255,'+(0.25+Math.random()*0.6)+')';x.beginPath();x.arc(Math.random()*W,Math.random()*H,Math.random()*2.2+0.4,0,6.283);x.fill();}
+function pl(px,py,r,col){x.fillStyle=col;x.beginPath();x.arc(px,py,r,0,6.283);x.fill();}
+pl(120,140,60,'#ff8a3d');pl(1090,720,70,'#4fd6e0');pl(1060,130,34,'#ffd23f');pl(140,730,40,'#37d67a');
+x.strokeStyle='#ffd23f';x.lineWidth=10;x.strokeRect(36,36,W-72,H-72);x.strokeStyle='rgba(255,210,63,.45)';x.lineWidth=3;x.strokeRect(58,58,W-116,H-116);
+x.textAlign='center';x.fillStyle='#ffd23f';x.font='800 64px Nunito,Arial,sans-serif';x.fillText('CERTIFICADO',W/2,200);
+x.fillStyle='#ffffff';x.font='700 34px Nunito,Arial,sans-serif';x.fillText('Explorador del Sistema Solar',W/2,260);
+x.font='400 28px Nunito,Arial,sans-serif';x.fillStyle='#c9ceff';x.fillText('Se otorga a',W/2,360);
+var size=80;x.fillStyle='#ff7ac6';do{size-=4;x.font='800 '+size+'px Nunito,Arial,sans-serif';}while(x.measureText(name).width>W-300&&size>28);x.fillText(name,W/2,470);
+x.strokeStyle='#ffd23f';x.lineWidth=3;x.beginPath();x.moveTo(300,500);x.lineTo(W-300,500);x.stroke();
+x.fillStyle='#ffffff';x.font='400 30px Nunito,Arial,sans-serif';x.fillText('por aprobar el examen «Explorando el Sistema Solar»',W/2,570);x.fillText('con 7 o más respuestas correctas de 10.',W/2,615);
+x.fillStyle='#ffd23f';x.font='700 26px Nunito,Arial,sans-serif';x.fillText(new Date().toLocaleDateString('es-PA',{day:'numeric',month:'long',year:'numeric'}),W/2,720);
+x.fillStyle='#c9ceff';x.font='400 22px Nunito,Arial,sans-serif';x.fillText('Portal Explorando el Sistema Solar',W/2,770);
+return c.toDataURL('image/png');}
+function run(){var n=nm.value.replace(/\s+/g,' ').trim();err.textContent='';out.innerHTML='';
+if(n.length<3){err.textContent='Escribe tu nombre y apellido (mínimo 3 letras).';nm.focus();return;}
+var f=(document.fonts&&document.fonts.load)?document.fonts.load('800 40px Nunito'):Promise.resolve();
+Promise.resolve(f).catch(function(){}).then(function(){var url=draw(n);var file='Certificado_'+n.replace(/[^A-Za-z0-9À-ɏ]+/g,'_')+'.png';
+out.innerHTML='<img alt="Certificado de Explorador del Sistema Solar" src="'+url+'"><br><a download="'+file+'" href="'+url+'">⬇ Descargar certificado (PNG)</a>';
+form.forEach(function(e){if(e)e.style.display='none';});});}
+go.addEventListener('click',run);nm.addEventListener('keydown',function(e){if(e.key==='Enter')run();});})();
+</script><script>(function(){function src(){var cv=document.querySelector('canvas'); if(cv) return cv; var l=document.images; for(var i=0;i<l.length;i++){ if(l[i].naturalWidth>=800) return l[i]; } return null;}function build(s){var w=s.naturalWidth||s.width,h=s.naturalHeight||s.height;var t=document.createElement('canvas');t.width=w;t.height=h;var cx=t.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,w,h);cx.drawImage(s,0,0);var b64=t.toDataURL('image/jpeg',0.92).split(',')[1];var bin=atob(b64);var jb=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)jb[i]=bin.charCodeAt(i);var W=842,H=Math.round(842*h/w);var enc=new TextEncoder();var parts=[],off=[],pos=0;function add(x){var u=(typeof x==='string')?enc.encode(x):x;parts.push(u);pos+=u.length;}function obj(n,body){off[n]=pos;add(n+' 0 obj\n'+body+'\nendobj\n');}add('%PDF-1.4\n');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>');var cs='q '+W+' 0 0 '+H+' 0 0 cm /Im0 Do Q';obj(4,'<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream');off[5]=pos;add('5 0 obj\n<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jb.length+' >>\nstream\n');add(jb);add('\nendstream\nendobj\n');var xr=pos,x='xref\n0 6\n0000000000 65535 f \n';for(var j=1;j<=5;j++)x+=String(off[j]).padStart(10,'0')+' 00000 n \n';add(x+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF');return new Blob(parts,{type:'application/pdf'});}function findPng(){var e=document.querySelectorAll('a,button');for(var i=0;i<e.length;i++){if(/PNG/.test(e[i].textContent)&&e[i].id!=='pdfbtn')return e[i];}return null;}function sync(){var png=findPng();if(!png)return;var b=document.getElementById('pdfbtn');if(!b){b=document.createElement('button');b.id='pdfbtn';b.type='button';b.textContent='\u2B07 Descargar certificado (PDF)';b.style.cssText='background:#ffcc33;color:#1a1a3a;font:800 15px Nunito,Arial,sans-serif;border:0;border-radius:999px;padding:11px 20px;cursor:pointer;margin:8px 0 0 0;';b.addEventListener('click',function(){var s=src();if(!s)return;var u=URL.createObjectURL(build(s));var a=document.createElement('a');a.href=u;a.download='Certificado-Explorador-Sistema-Solar.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);});png.parentNode.insertBefore(b,png.nextSibling);}png.style.visibility='hidden';png.style.position='absolute';png.style.pointerEvents='none';b.style.display=(png.offsetParent===null)?'none':'inline-block';}new MutationObserver(sync).observe(document.body,{childList:true,subtree:true,attributes:true});sync();})();</script></body></html><script>(function(){function s(){parent.postMessage({bloqueAltura:Math.ceil(document.documentElement.getBoundingClientRect().height)},"*")}addEventListener("load",s);addEventListener("resize",s);if(window.ResizeObserver)new ResizeObserver(s).observe(document.body);s()})()</script>

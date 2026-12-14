@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tamaños, viajes y peso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1026;--panel:#161d40;--panel2:#212a57;--line:#36427d;--text:#f3f5ff;--muted:#c3c9ee;--accent:#ffcc33;--ok:#38d27f;--bad:#ff7a7a;--hint:#7cc8ff}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:18px;line-height:1.45}
+.app{max-width:900px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:1.45rem;margin:0}
+.stars{background:var(--panel2);padding:6px 14px;border-radius:999px;font-weight:800;color:var(--accent)}
+.levels{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.lv{flex:1 1 150px;text-align:center}
+.lv small{display:block;color:var(--muted);font-size:.8rem}
+.lv.active{border-color:var(--accent);background:#3a3410}
+button{font:inherit;cursor:pointer;border:2px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:10px 14px;min-height:48px}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);color:#1a1300;border-color:var(--accent);font-weight:800}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:12px 0}
+.stage svg{width:100%;height:auto;max-height:68vh;display:block;background:#050816;border-radius:16px;touch-action:manipulation}
+.feedback{min-height:1.5em;font-weight:700;margin:8px 0}
+.feedback.ok{color:var(--ok)}.feedback.bad{color:var(--bad)}.feedback.hint{color:var(--hint)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.opt:disabled{opacity:1;cursor:default}
+.opt.right{border-color:var(--ok);background:#124a30}
+.opt.wrong{border-color:var(--bad);background:#4a1c22;opacity:.8}
+.q{font-weight:800;font-size:1.1rem;margin:4px 0 10px}
+.qnum{color:var(--muted);margin:0;font-size:.9rem}
+.next{margin-top:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tray{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px}
+.chip.sel{border-color:var(--accent);background:#3a3410}
+.dot{width:16px;height:16px;border-radius:50%;display:inline-block}
+.counter{font-weight:700;color:var(--muted)}
+.done{text-align:center}
+.done .big{font-size:2.4rem;margin:4px 0}
+svg .hit{cursor:pointer}
+svg text{font-family:inherit}
+</style>
+<style>
+.pick{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.pick button{min-height:44px;padding:8px 12px}
+.pick button.sel{border-color:var(--accent);background:#3a3410}
+.label{color:var(--muted);font-weight:700;margin:8px 0 0}
+.result{font-size:1.15rem;font-weight:800;color:var(--accent);margin:10px 0 0}
+.bars{display:grid;gap:8px;margin-top:10px}
+.bar{display:grid;grid-template-columns:90px 1fr;align-items:center;gap:8px}
+.bar .track{background:#050816;border-radius:8px;height:30px;overflow:hidden}
+.bar .fill{height:100%;border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-weight:800;color:#0b1026;font-size:.9rem;white-space:nowrap;min-width:64px;transition:width .4s}
+input[type=number]{font:inherit;width:110px;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:#050816;color:var(--text)}
+.note{color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>📏 Simulación 2: Tamaños, viajes y peso</h1>
+    <div class="stars" id="stars" aria-label="Estrellas ganadas">⭐ 0 / 9</div>
+  </header>
+  <nav class="levels" aria-label="Niveles">
+    <button class="lv" data-l="1">Nivel 1<small>Compara tamaños</small></button>
+    <button class="lv" data-l="2">Nivel 2<small>Viaja por el espacio</small></button>
+    <button class="lv" data-l="3">Nivel 3<small>¿Cuánto pesarías?</small></button>
+  </nav>
+  <div class="card" id="instr"></div>
+  <div id="controls"></div>
+  <p class="feedback" id="fb" aria-live="polite"></p>
+  <div class="stage" id="stage"><svg id="sky" viewBox="0 0 600 320" role="img"></svg></div>
+  <div id="quiz"></div>
+</div>
+<script>
+// Datos NASA: diámetro (km), distancia media al Sol (millones de km), gravedad (Tierra = 1)
+const D=[
+ {n:"Mercurio",c:"#b5b5b5",d:4879,dist:57.9,g:.38},
+ {n:"Venus",c:"#e8c07a",d:12104,dist:108.2,g:.91},
+ {n:"Tierra",c:"#3d8bfd",d:12756,dist:149.6,g:1},
+ {n:"Marte",c:"#e0603f",d:6792,dist:227.9,g:.38},
+ {n:"Júpiter",c:"#d9a877",d:142984,dist:778.5,g:2.53},
+ {n:"Saturno",c:"#e6d08f",d:120536,dist:1432,g:1.07,ring:true},
+ {n:"Urano",c:"#8fe3ea",d:51118,dist:2867,g:.90},
+ {n:"Neptuno",c:"#4f71f2",d:49528,dist:4515,g:1.14}
+];
+const SUN={n:"Sol",c:"#ffc93c",d:1392700},MOON={n:"Luna",c:"#cfcfcf",d:3475,g:.17,km:384400};
+const NS="http://www.w3.org/2000/svg",svg=document.getElementById('sky');
+const $=id=>document.getElementById(id);
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);(parent||svg).appendChild(e);return e;}
+function txt(x,y,s,attrs){const t=el('text',Object.assign({x,y,'text-anchor':'middle','font-size':15,'font-weight':700,fill:'#fff'},attrs||{}));t.textContent=s;return t;}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function setFb(cls,msg){const f=$('fb');f.className='feedback '+cls;f.textContent=msg;}
+function instr(html){$('instr').innerHTML=html;}
+// Números con espacio para miles y coma decimal: 12 756 · 2,5
+function fmt(x,dec=0){const [a,b]=x.toFixed(dec).split('.');return a.replace(/\B(?=(\d{3})+(?!\d))/g,' ')+(b&&+b?','+b:'');}
+const bgStars=Array.from({length:60},()=>[Math.random()*600,Math.random()*320,Math.random()*1.2+.3]);
+function sky(h){svg.innerHTML='';svg.setAttribute('viewBox','0 0 600 '+h);bgStars.forEach(([x,y,r])=>y<h&&el('circle',{cx:x,cy:y,r,fill:'#fff',opacity:.45}));}
+let raf=null;
+function startAnim(step){stopAnim();let last=performance.now();const f=t=>{step(Math.min((t-last)/1000,.1));last=t;if(raf!==null)raf=requestAnimationFrame(f);};raf=requestAnimationFrame(f);}
+function stopAnim(){if(raf)cancelAnimationFrame(raf);raf=null;}
+function picker(id,items,onPick,init){
+  const box=$(id);box.innerHTML='';
+  items.forEach((it,k)=>{const b=document.createElement('button');b.textContent=it.label;
+    b.onclick=()=>{box.querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===b));onPick(it,k);};
+    box.appendChild(b);if(k===init)b.click();});
+}
+
+function runQuiz(box,qs,done){
+  let i=0,mistakes=0;
+  function show(){
+    const q=qs[i];let tries=0;const hs=[].concat(q.h||'Vuelve a observar la simulación.');
+    box.innerHTML=`<div class="card"><p class="qnum">Pregunta ${i+1} de ${qs.length}</p><p class="q">${q.q}</p><div class="opts"></div><p class="feedback" aria-live="polite"></p><div class="next"></div></div>`;
+    const opts=box.querySelector('.opts'),fb=box.querySelector('.feedback'),nx=box.querySelector('.next');
+    shuffle(q.o.map((t,k)=>({t,k}))).forEach(({t,k})=>{
+      const b=document.createElement('button');b.className='opt';b.textContent=t;
+      b.onclick=()=>{
+        if(k===0){
+          b.classList.add('right');opts.querySelectorAll('button').forEach(x=>x.disabled=true);
+          fb.className='feedback ok';fb.textContent='✅ ¡Correcto! '+(q.e||'');
+          const n=document.createElement('button');n.className='primary';n.textContent=i<qs.length-1?'Siguiente →':'Terminar ✔';
+          n.onclick=()=>{i++;i<qs.length?show():done(mistakes);};nx.appendChild(n);n.focus();
+        }else{
+          b.classList.add('wrong');b.disabled=true;mistakes++;
+          fb.className='feedback hint';fb.textContent='💡 Pista: '+hs[Math.min(tries++,hs.length-1)];
+        }
+      };
+      opts.appendChild(b);
+    });
+  }
+  show();
+}
+
+
+// ---------- Niveles ----------
+const S={stars:[0,0,0],unlocked:1,cur:1};
+const starsFor=m=>m===0?3:m<=2?2:1;
+const badges=["Medidor de planetas","Piloto espacial","Experto en gravedad"];
+function updateNav(){
+  document.querySelectorAll('.lv').forEach(b=>{
+    const l=+b.dataset.l;b.disabled=l>S.unlocked;b.classList.toggle('active',l===S.cur);
+    const s=S.stars[l-1];b.firstChild.textContent=(l>S.unlocked?'🔒 ':'')+'Nivel '+l+(s?' '+'⭐'.repeat(s):'');
+  });
+  $('stars').textContent='⭐ '+S.stars.reduce((a,b)=>a+b,0)+' / 9';
+}
+function go(l){stopAnim();S.cur=l;updateNav();setFb('','');$('controls').innerHTML='';$('quiz').innerHTML='';$('stage').hidden=false;[level1,level2,level3][l-1]();}
+function finish(l,m){
+  const s=starsFor(m);S.stars[l-1]=Math.max(S.stars[l-1],s);S.unlocked=Math.max(S.unlocked,Math.min(3,l+1));updateNav();
+  const total=S.stars.reduce((a,b)=>a+b,0),last=l===3;
+  $('quiz').innerHTML=`<div class="card done"><p class="big">${'⭐'.repeat(s)}${'☆'.repeat(3-s)}</p>
+   <p><b>¡Nivel ${l} completado!</b> Insignia: 🏅 <b>${badges[l-1]}</b></p>
+   <p>${m===0?'¡Perfecto, sin errores!':'Tuviste '+m+' intento(s) fallido(s). Puedes repetir el nivel para ganar más estrellas.'}</p>
+   ${last?`<p>🚀 <b>¡Terminaste la simulación!</b> Total: ${total} de 9 estrellas.</p>`:''}
+   <div class="row" style="justify-content:center">
+    <button onclick="go(${l})">↺ Repetir nivel</button>
+    ${last?'':`<button class="primary" onclick="go(${l+1})">Ir al nivel ${l+1} →</button>`}
+   </div></div>`;
+  $('quiz').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+// Nivel 1: comparar tamaños con la Tierra (a escala)
+function level1(){
+  instr(`<b>Nivel 1 – Compara tamaños.</b> Toca un planeta (o el Sol) para verlo junto a la Tierra, <b>a escala real</b>. Explora varios y luego responde las preguntas.`);
+  $('controls').innerHTML='<div class="card"><div class="pick" id="pk"></div><p class="result" id="res"></p></div>';
+  const k=128/71492; // Júpiter mide 128 px de radio
+  const draw=o=>{
+    sky(320);
+    const re=D[2].d/2*k;
+    if(o===SUN){
+      const r=o.d/2*k;el('circle',{cx:200+r,cy:160,r,fill:'#ffc93c'});
+      txt(420,165,'Sol (solo se ve una parte)',{fill:'#5a3000','font-size':18,'font-weight':800});
+    }else if(o!==D[2]){
+      const r=o.d/2*k,g=el('g',{transform:'translate(380,160)'});
+      if(o.ring)el('ellipse',{rx:r*1.75,ry:r*.45,fill:'none',stroke:'#cdb77a','stroke-width':Math.max(2,r*.12)},g);
+      el('circle',{r,fill:o.c},g);
+      txt(380,Math.min(310,160+r+24),o.n);
+    }
+    el('circle',{cx:90,cy:160,r:o===D[2]?re*6:re,fill:'#3d8bfd'});
+    txt(90,o===D[2]?160+re*6+24:160+re+24,o===D[2]?'Tierra (ampliada)':'Tierra');
+    const ratio=o.d/D[2].d;let m;
+    if(o===SUN)m=`El Sol mide ${fmt(o.d)} km de ancho: ¡caben 109 Tierras en fila!`;
+    else if(o===D[2])m=`Esta es la Tierra: mide ${fmt(o.d)} km de ancho. Elige otro planeta para compararlo.`;
+    else if(ratio>=1.5)m=`${o.n} mide ${fmt(o.d)} km: caben unas ${Math.round(ratio)} Tierras en fila a lo ancho.`;
+    else if(ratio>=.85)m=`${o.n} mide ${fmt(o.d)} km: ¡es casi del mismo tamaño que la Tierra!`;
+    else m=`${o.n} mide ${fmt(o.d)} km: es más pequeño. Caben unos ${fmt(1/ratio,1)} ${o.n} en fila a lo ancho de la Tierra.`;
+    $('res').textContent=m;
+  };
+  picker('pk',[...D,SUN].map(o=>({label:o.n,o})),it=>draw(it.o),4);
+  runQuiz($('quiz'),[
+    {q:'¿Cuál es el planeta más grande del Sistema Solar?',o:['Júpiter','Saturno','Tierra','Neptuno'],h:['Compara Júpiter y Saturno con el explorador.'],e:'Caben 11 Tierras a lo ancho de Júpiter.'},
+    {q:'¿Qué planeta es casi del mismo tamaño que la Tierra?',o:['Venus','Marte','Mercurio','Urano'],h:['Busca uno que mida casi 12 000 km.','Es el segundo planeta desde el Sol.'],e:'Venus mide 12 104 km y la Tierra 12 756 km.'},
+    {q:'¿Cuántas Tierras caben en fila a lo ancho del Sol?',o:['109','11','2','1 millón'],h:['Toca el botón del Sol.'],e:'El Sol es muchísimo más grande que cualquier planeta.'}
+  ],m=>finish(1,m));
+}
+
+// Nivel 2: tiempo de viaje desde la Tierra
+function level2(){
+  instr(`<b>Nivel 2 – Viaja por el espacio.</b> Elige un destino y un vehículo, y presiona <b>¡Despegar!</b> para saber cuánto tardarías en llegar desde la Tierra viajando sin parar.`);
+  const dests=[{label:'🌙 Luna',name:'Luna',km:MOON.km,c:MOON.c},{label:'☀️ Sol',name:'Sol',km:149.6e6,c:SUN.c},
+    ...D.filter(p=>p.n!=='Tierra').map(p=>({label:p.n,name:p.n,km:Math.abs(p.dist-149.6)*1e6,c:p.c}))];
+  const vehs=[{label:'🚗 Auto (100 km/h)',v:100,i:'🚗'},{label:'✈️ Avión (900 km/h)',v:900,i:'✈️'},
+    {label:'🚀 Cohete (58 000 km/h)',v:58000,i:'🚀'},{label:'💡 Luz (300 000 km/s)',v:1079252849,i:'💡'}];
+  let dst=dests[0],veh=vehs[0];
+  $('controls').innerHTML=`<div class="card"><p class="label">1. Destino</p><div class="pick" id="pd"></div>
+   <p class="label">2. Vehículo</p><div class="pick" id="pv"></div>
+   <div class="row" style="margin-top:8px"><button class="primary" id="go">🚀 ¡Despegar!</button></div>
+   <p class="result" id="res"></p>
+   <p class="note">Distancias aproximadas cuando el planeta está lo más cerca posible de la Tierra.</p></div>`;
+  const scene=(x)=>{sky(170);
+    el('line',{x1:60,y1:95,x2:540,y2:95,stroke:'#36427d','stroke-width':3,'stroke-dasharray':'8 8'});
+    el('circle',{cx:50,cy:95,r:22,fill:'#3d8bfd'});txt(50,140,'Tierra');
+    el('circle',{cx:550,cy:95,r:22,fill:dst.c});txt(550,140,dst.name);
+    txt(x,105,veh.i,{'font-size':30});};
+  picker('pd',dests,d=>{dst=d;scene(70);$('res').textContent='';},0);
+  picker('pv',vehs,v=>{veh=v;scene(70);$('res').textContent='';},0);
+  $('go').onclick=()=>{
+    const h=dst.km/veh.v;let t=0;
+    startAnim(dt=>{t=Math.min(1,t+dt/1.8);scene(70+460*t);
+      if(t>=1){stopAnim();$('res').textContent=`Distancia: ${fmt(dst.km)} km → tardarías ${fmtTime(h)}.`;}});
+  };
+  runQuiz($('quiz'),[
+    {q:'Viajando en cohete, ¿a qué planeta llegas más rápido desde la Tierra?',o:['Venus','Marte','Mercurio','Júpiter'],h:['Usa el cohete y compara Venus, Marte y Mercurio.'],e:'Venus es el planeta que más se acerca a la Tierra: unos 30 días en cohete.'},
+    {q:'En auto a 100 km/h sin parar nunca, ¿cuánto tardarías en llegar a la Luna?',o:['Unos 5 meses','Un día','Una semana','10 años'],h:['Elige la Luna y el auto, y presiona ¡Despegar!'],e:'Son 384 400 km: unos 160 días manejando sin parar.'},
+    {q:'¿Cuánto tarda la luz del Sol en llegar a la Tierra?',o:['Unos 8 minutos','1 segundo','Un día','Un año'],h:['Elige el Sol como destino y la luz como vehículo.'],e:'La luz es lo más rápido que existe, ¡y aun así tarda 8 minutos!'}
+  ],m=>finish(2,m));
+}
+function fmtTime(h){
+  const s=h*3600,d=h/24,y=d/365.25;
+  if(s<60)return fmt(s,1)+' segundos';
+  if(s<3600)return fmt(s/60,1)+' minutos';
+  if(h<48)return fmt(h,1)+' horas';
+  if(d<730)return fmt(d)+' días'+(d>=60?` (unos ${Math.round(d/30)} meses)`:'');
+  return fmt(y,y<10?1:0)+' años';
+}
+
+// Nivel 3: peso en cada planeta
+function level3(){
+  $('stage').hidden=true;
+  instr(`<b>Nivel 3 – ¿Cuánto pesarías?</b> Escribe cuánto pesas en la Tierra (en kg) y descubre cuánto marcaría la báscula en otros mundos.`);
+  const list=[...D.slice(0,3),MOON,...D.slice(3)];
+  $('controls').innerHTML=`<div class="card"><div class="row"><label for="kg"><b>Mi peso en la Tierra:</b></label>
+   <input type="number" id="kg" min="10" max="150" value="35"> <span>kg</span></div>
+   <div class="bars" id="bars"></div>
+   <p class="note">Tu cuerpo es el mismo en todas partes, pero la báscula marca distinto porque cada mundo tiene una <b>gravedad</b> diferente: unos te atraen más fuerte que otros.</p></div>`;
+  const draw=()=>{
+    const kg=Math.min(300,Math.max(0,+$('kg').value||0));
+    $('bars').innerHTML=list.map(o=>`<div class="bar"><b>${o.n}</b><div class="track"><div class="fill" style="width:${o.g/2.53*100}%;background:${o.c}">${fmt(kg*o.g,1)} kg</div></div></div>`).join('');
+  };
+  $('kg').oninput=draw;draw();
+  runQuiz($('quiz'),[
+    {q:'¿En qué planeta pesarías más?',o:['Júpiter','Saturno','Neptuno','Tierra'],h:['Busca la barra más larga.'],e:'Júpiter es tan grande que su gravedad es 2,5 veces la de la Tierra.'},
+    {q:'¿En qué dos planetas pesarías exactamente lo mismo?',o:['Mercurio y Marte','Venus y Tierra','Urano y Neptuno','Júpiter y Saturno'],h:['Busca dos barras del mismo tamaño.'],e:'Ambos tienen una gravedad de 0,38: pesarías menos de la mitad.'},
+    {q:'¿Por qué tu peso cambia de un planeta a otro?',o:['Porque cada planeta tiene una gravedad diferente','Porque allá comes diferente','Porque hace más frío','Porque tu cuerpo se encoge'],h:['Lee la nota debajo de las barras.'],e:'La gravedad es la fuerza con que un planeta te atrae.'}
+  ],m=>finish(3,m));
+}
+
+document.querySelectorAll('.lv').forEach(b=>b.onclick=()=>go(+b.dataset.l));
+go(1);
+</script>
+</body>
+</html>
+<script>(function(){function s(){parent.postMessage({bloqueAltura:Math.ceil(document.documentElement.getBoundingClientRect().height)},"*")}addEventListener("load",s);addEventListener("resize",s);if(window.ResizeObserver)new ResizeObserver(s).observe(document.body);s()})()</script>

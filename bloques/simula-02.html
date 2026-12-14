@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Las órbitas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1026;--panel:#161d40;--panel2:#212a57;--line:#36427d;--text:#f3f5ff;--muted:#c3c9ee;--accent:#ffcc33;--ok:#38d27f;--bad:#ff7a7a;--hint:#7cc8ff}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:18px;line-height:1.45}
+.app{max-width:900px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:1.45rem;margin:0}
+.stars{background:var(--panel2);padding:6px 14px;border-radius:999px;font-weight:800;color:var(--accent)}
+.levels{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.lv{flex:1 1 150px;text-align:center}
+.lv small{display:block;color:var(--muted);font-size:.8rem}
+.lv.active{border-color:var(--accent);background:#3a3410}
+button{font:inherit;cursor:pointer;border:2px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:10px 14px;min-height:48px}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);color:#1a1300;border-color:var(--accent);font-weight:800}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:12px 0}
+.stage svg{width:100%;height:auto;max-height:68vh;display:block;background:#050816;border-radius:16px;touch-action:manipulation}
+.feedback{min-height:1.5em;font-weight:700;margin:8px 0}
+.feedback.ok{color:var(--ok)}.feedback.bad{color:var(--bad)}.feedback.hint{color:var(--hint)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.opt:disabled{opacity:1;cursor:default}
+.opt.right{border-color:var(--ok);background:#124a30}
+.opt.wrong{border-color:var(--bad);background:#4a1c22;opacity:.8}
+.q{font-weight:800;font-size:1.1rem;margin:4px 0 10px}
+.qnum{color:var(--muted);margin:0;font-size:.9rem}
+.next{margin-top:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tray{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px}
+.chip.sel{border-color:var(--accent);background:#3a3410}
+.dot{width:16px;height:16px;border-radius:50%;display:inline-block}
+.counter{font-weight:700;color:var(--muted)}
+.done{text-align:center}
+.done .big{font-size:2.4rem;margin:4px 0}
+svg .hit{cursor:pointer}
+svg text{font-family:inherit}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🪐 Simulación 1: Las órbitas</h1>
+    <div class="stars" id="stars" aria-label="Estrellas ganadas">⭐ 0 / 9</div>
+  </header>
+  <nav class="levels" aria-label="Niveles">
+    <button class="lv" data-l="1">Nivel 1<small>Ordena los planetas</small></button>
+    <button class="lv" data-l="2">Nivel 2<small>¿Quién es más rápido?</small></button>
+    <button class="lv" data-l="3">Nivel 3<small>Predice el viaje</small></button>
+  </nav>
+  <div class="card" id="instr"></div>
+  <div id="controls"></div>
+  <p class="feedback" id="fb" aria-live="polite"></p>
+  <div class="stage"><svg id="sky" viewBox="0 0 600 600" role="img" aria-label="Sistema Solar visto desde arriba"></svg></div>
+  <div id="quiz"></div>
+</div>
+<script>
+// Datos NASA: periodo orbital en días terrestres
+const P=[
+ {n:"Mercurio",c:"#b5b5b5",r:6,days:88,hint:"Es el más pequeño y el más cercano al Sol."},
+ {n:"Venus",c:"#e8c07a",r:9,days:225,hint:"Es el segundo planeta; es casi del tamaño de la Tierra."},
+ {n:"Tierra",c:"#3d8bfd",r:9,days:365,hint:"Nuestro hogar es el tercer planeta desde el Sol."},
+ {n:"Marte",c:"#e0603f",r:7,days:687,hint:"El planeta rojo va justo después de la Tierra."},
+ {n:"Júpiter",c:"#d9a877",r:17,days:4333,hint:"El más grande de todos; es el primero de los gigantes, después del cinturón de asteroides."},
+ {n:"Saturno",c:"#e6d08f",r:14,days:10759,ring:true,hint:"El de los anillos famosos; va después de Júpiter."},
+ {n:"Urano",c:"#8fe3ea",r:11,days:30687,hint:"Gira acostado; es el séptimo planeta."},
+ {n:"Neptuno",c:"#4f71f2",r:11,days:60190,hint:"Es el más lejano del Sol."}
+];
+const CX=300,CY=300,R=i=>58+i*30;
+const NS="http://www.w3.org/2000/svg",svg=document.getElementById('sky');
+const $=id=>document.getElementById(id);
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);(parent||svg).appendChild(e);return e;}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function pos(i,deg){const a=deg*Math.PI/180;return [CX+R(i)*Math.cos(a),CY-R(i)*Math.sin(a)];}
+function setFb(cls,msg){const f=$('fb');f.className='feedback '+cls;f.textContent=msg;}
+function instr(html){$('instr').innerHTML=html;}
+
+// ---------- Dibujo ----------
+const bgStars=Array.from({length:90},()=>[Math.random()*600,Math.random()*600,Math.random()*1.3+.3]);
+function drawBase(){
+  svg.innerHTML='';
+  const d=el('defs',{});
+  const g=el('radialGradient',{id:'sun'},d);
+  el('stop',{offset:'0%','stop-color':'#fff7c2'},g);el('stop',{offset:'60%','stop-color':'#ffc93c'},g);el('stop',{offset:'100%','stop-color':'#ff8a00'},g);
+  bgStars.forEach(([x,y,r])=>el('circle',{cx:x,cy:y,r,fill:'#fff',opacity:.5}));
+  P.forEach((p,i)=>el('circle',{cx:CX,cy:CY,r:R(i),fill:'none',stroke:'#3a4686','stroke-width':1.5,id:'orb'+i}));
+  el('circle',{cx:CX,cy:CY,r:36,fill:'#ffb300',opacity:.25});
+  el('circle',{cx:CX,cy:CY,r:28,fill:'url(#sun)'});
+  const t=el('text',{x:CX,y:CY+5,'text-anchor':'middle','font-size':13,'font-weight':800,fill:'#5a3000'});t.textContent='Sol';
+}
+function planet(i,parent,label){
+  const p=P[i],g=el('g',{},parent);
+  if(p.ring)el('ellipse',{rx:p.r*1.9,ry:p.r*.6,fill:'none',stroke:'#cdb77a','stroke-width':3},g);
+  el('circle',{r:p.r,fill:p.c,stroke:'#0008','stroke-width':1},g);
+  if(label){const t=el('text',{y:-p.r-5,'text-anchor':'middle','font-size':13,'font-weight':700,fill:'#fff',stroke:'#050816','stroke-width':3,'paint-order':'stroke'},g);t.textContent=p.n;}
+  return g;
+}
+function place(g,i,deg){const [x,y]=pos(i,deg);g.setAttribute('transform',`translate(${x.toFixed(1)},${y.toFixed(1)})`);}
+
+// ---------- Animación ----------
+let raf=null;
+function startAnim(step){stopAnim();let last=performance.now();const f=t=>{step(Math.min((t-last)/1000,.1));last=t;if(raf!==null)raf=requestAnimationFrame(f);};raf=requestAnimationFrame(f);}
+function stopAnim(){if(raf)cancelAnimationFrame(raf);raf=null;}
+
+// ---------- Preguntas con pistas ----------
+// En cada pregunta, la opción correcta es o[0]; se mezclan al mostrar. h: pistas en orden.
+function runQuiz(box,qs,done){
+  let i=0,mistakes=0;
+  function show(){
+    const q=qs[i];let tries=0;const hs=[].concat(q.h||'Vuelve a observar la simulación.');
+    box.innerHTML=`<div class="card"><p class="qnum">Pregunta ${i+1} de ${qs.length}</p><p class="q">${q.q}</p><div class="opts"></div><p class="feedback" aria-live="polite"></p><div class="next"></div></div>`;
+    const opts=box.querySelector('.opts'),fb=box.querySelector('.feedback'),nx=box.querySelector('.next');
+    shuffle(q.o.map((t,k)=>({t,k}))).forEach(({t,k})=>{
+      const b=document.createElement('button');b.className='opt';b.textContent=t;
+      b.onclick=()=>{
+        if(k===0){
+          b.classList.add('right');opts.querySelectorAll('button').forEach(x=>x.disabled=true);
+          fb.className='feedback ok';fb.textContent='✅ ¡Correcto! '+(q.e||'');
+          const n=document.createElement('button');n.className='primary';n.textContent=i<qs.length-1?'Siguiente →':'Terminar ✔';
+          n.onclick=()=>{i++;i<qs.length?show():done(mistakes);};nx.appendChild(n);n.focus();
+        }else{
+          b.classList.add('wrong');b.disabled=true;mistakes++;
+          fb.className='feedback hint';fb.textContent='💡 Pista: '+hs[Math.min(tries++,hs.length-1)];
+        }
+      };
+      opts.appendChild(b);
+    });
+  }
+  show();
+}
+
+// ---------- Niveles ----------
+const S={stars:[0,0,0],unlocked:1,cur:1};
+const starsFor=m=>m===0?3:m<=2?2:1;
+const badges=["Ordenador de planetas","Observador veloz","Navegante orbital"];
+function updateNav(){
+  document.querySelectorAll('.lv').forEach(b=>{
+    const l=+b.dataset.l;b.disabled=l>S.unlocked;b.classList.toggle('active',l===S.cur);
+    const s=S.stars[l-1];b.firstChild.textContent=(l>S.unlocked?'🔒 ':'')+'Nivel '+l+(s?' '+'⭐'.repeat(s):'');
+  });
+  $('stars').textContent='⭐ '+S.stars.reduce((a,b)=>a+b,0)+' / 9';
+}
+function go(l){stopAnim();S.cur=l;updateNav();setFb('','');$('controls').innerHTML='';$('quiz').innerHTML='';[level1,level2,level3][l-1]();}
+function finish(l,m){
+  const s=starsFor(m);S.stars[l-1]=Math.max(S.stars[l-1],s);S.unlocked=Math.max(S.unlocked,Math.min(3,l+1));updateNav();
+  const total=S.stars.reduce((a,b)=>a+b,0);
+  const last=l===3;
+  $('quiz').innerHTML=`<div class="card done"><p class="big">${'⭐'.repeat(s)}${'☆'.repeat(3-s)}</p>
+   <p><b>¡Nivel ${l} completado!</b> Insignia: 🏅 <b>${badges[l-1]}</b></p>
+   <p>${m===0?'¡Perfecto, sin errores!':'Tuviste '+m+' intento(s) fallido(s). Puedes repetir el nivel para ganar más estrellas.'}</p>
+   ${last?`<p>🚀 <b>¡Terminaste la simulación!</b> Total: ${total} de 9 estrellas.</p>`:''}
+   <div class="row" style="justify-content:center">
+    <button onclick="go(${l})">↺ Repetir nivel</button>
+    ${last?'':`<button class="primary" onclick="go(${l+1})">Ir al nivel ${l+1} →</button>`}
+   </div></div>`;
+  $('quiz').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+// Nivel 1: colocar cada planeta en su órbita
+function level1(){
+  drawBase();
+  instr(`<b>Nivel 1 – Ordena los planetas.</b> Toca un planeta de la bandeja y luego toca la <b>órbita</b> (el círculo) donde va. La órbita más pequeña es la más cercana al Sol.`);
+  let sel=null,mistakes=0,placed=0;
+  const hits=P.map((p,i)=>{const c=el('circle',{cx:CX,cy:CY,r:R(i),fill:'none',stroke:'transparent','stroke-width':24,'pointer-events':'stroke',class:'hit'});
+    c.addEventListener('mouseenter',()=>$('orb'+i).setAttribute('stroke','#ffcc33'));
+    c.addEventListener('mouseleave',()=>$('orb'+i).setAttribute('stroke','#3a4686'));
+    return c;});
+  $('controls').innerHTML='<div class="card"><p class="counter" id="cnt">Planetas colocados: 0 de 8</p><div class="tray" id="tray"></div></div>';
+  shuffle(P.map((p,i)=>i)).forEach(i=>{
+    const b=document.createElement('button');b.className='chip';b.dataset.i=i;
+    b.innerHTML=`<span class="dot" style="background:${P[i].c}"></span>${P[i].n}`;
+    b.onclick=()=>{sel=i;document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('sel',x===b));setFb('hint',`Elegiste ${P[i].n}. Ahora toca su órbita.`);};
+    $('tray').appendChild(b);
+  });
+  hits.forEach((c,i)=>c.addEventListener('click',()=>{
+    if(sel===null){setFb('hint','Primero toca un planeta de la bandeja.');return;}
+    if(sel===i){
+      place(planet(i,null,true),i,70+i*37);
+      document.querySelector(`.chip[data-i="${i}"]`).remove();c.remove();$('orb'+i).setAttribute('stroke','#3a4686');
+      placed++;$('cnt').textContent=`Planetas colocados: ${placed} de 8`;
+      setFb('ok',`✅ ¡Muy bien! ${P[i].n} es el planeta número ${i+1} desde el Sol.`);sel=null;
+      if(placed===8){setFb('ok','✅ ¡Todos los planetas están en su lugar!');finish(1,mistakes);}
+    }else{
+      mistakes++;setFb('hint',`💡 Esa no es la órbita de ${P[sel].n}. Pista: ${P[sel].hint}`);
+    }
+  }));
+}
+
+// Nivel 2: animación con velocidades reales y preguntas
+function level2(){
+  drawBase();
+  instr(`<b>Nivel 2 – ¿Quién es más rápido?</b> Observa cómo giran los planetas alrededor del Sol. Cambia la velocidad, mira los contadores y responde las preguntas. Toca un planeta para ver cuánto tarda en dar la vuelta.`);
+  const start=P.map((p,i)=>i*45),gs=P.map((p,i)=>planet(i,null,true));
+  let years=0,yps=.25,paused=false;
+  gs.forEach((g,i)=>{g.style.cursor='pointer';g.addEventListener('click',()=>{
+    const p=P[i],t=p.days<730?p.days+' días':(p.days/365.25).toFixed(1).replace('.',',')+' años terrestres';
+    setFb('hint',`🔎 ${p.n} tarda ${t} en dar una vuelta completa al Sol.`);});});
+  $('controls').innerHTML=`<div class="card"><div class="row">
+    <button id="pp">⏸ Pausar</button><button data-s=".1">🐢 Lento</button><button data-s=".25">Normal</button><button data-s="2">🚀 Rápido</button><button id="rs">↺ Contador a 0</button></div>
+    <p class="counter" id="cnt" aria-live="off"></p></div>`;
+  $('pp').onclick=()=>{paused=!paused;$('pp').textContent=paused?'▶ Seguir':'⏸ Pausar';};
+  $('rs').onclick=()=>{years=0;};
+  document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{yps=+b.dataset.s;});
+  const laps=i=>Math.floor(years*365.25/P[i].days);
+  const step=dt=>{
+    if(!paused)years+=dt*yps;
+    gs.forEach((g,i)=>place(g,i,start[i]+years*365.25/P[i].days*360));
+    $('cnt').textContent=`Años terrestres: ${years.toFixed(1).replace('.',',')}  ·  Vueltas → Mercurio: ${laps(0)} · Tierra: ${laps(2)} · Marte: ${laps(3)} · Júpiter: ${laps(4)}`;
+  };
+  step(0);startAnim(step);
+  runQuiz($('quiz'),[
+    {q:'¿Qué planeta da la vuelta al Sol más rápido?',o:['Mercurio','Tierra','Júpiter','Neptuno'],h:['Observa cuál termina su vuelta primero.','Fíjate en el planeta más cercano al Sol.'],e:'Mercurio solo tarda 88 días.'},
+    {q:'Mientras la Tierra da 1 vuelta al Sol, ¿cuántas vueltas da Mercurio, más o menos?',o:['4 vueltas','1 vuelta','2 vueltas','10 vueltas'],h:['Pon el contador en 0 y espera a que los años terrestres lleguen a 1.','Cuando la Tierra tenga 1 vuelta, mira el contador de Mercurio.'],e:'365 ÷ 88 ≈ 4.'},
+    {q:'¿Qué pasa con los planetas que están más lejos del Sol?',o:['Tardan más en dar la vuelta al Sol','Dan la vuelta más rápido','Todos tardan lo mismo','No se mueven'],h:['Compara a Neptuno con Mercurio.'],e:'Su camino es más largo y se mueven más despacio. Neptuno tarda 165 años.'}
+  ],m=>finish(2,m));
+}
+
+// Nivel 3: predecir dónde estará un planeta
+function level3(){
+  drawBase();
+  instr(`<b>Nivel 3 – Predice el viaje.</b> Los planetas giran en sentido contrario a las agujas del reloj ↺. Lee el reto y toca la letra (A, B, C o D) donde crees que estará el planeta. Luego mira la animación para comprobarlo.`);
+  const tasks=[
+    {i:2,txt:'Si pasan <b>3 meses</b>, ¿dónde estará la <b>Tierra</b>?',days:91.3,ans:1,h:'La Tierra tarda 12 meses en dar la vuelta completa. ¿Qué parte de la vuelta son 3 meses?',e:'3 meses es un cuarto de año: la Tierra avanza un cuarto de vuelta.'},
+    {i:0,txt:'Si pasan <b>88 días</b>, ¿dónde estará <b>Mercurio</b>?',days:88,ans:0,h:'Recuerda cuánto tarda Mercurio en dar una vuelta completa: ¡exactamente 88 días!',e:'En 88 días Mercurio da una vuelta completa y vuelve al mismo lugar.'},
+    {i:3,txt:'Si pasa <b>1 año terrestre</b> (365 días), ¿dónde estará <b>Marte</b>?',days:365.25,ans:2,h:'Marte tarda casi 2 años terrestres (687 días) en dar una vuelta. En 1 año, ¿qué parte de la vuelta recorre?',e:'Marte recorre más o menos media vuelta en un año terrestre.'}
+  ];
+  const s0=30;let k=0,mistakes=0;
+  function show(){
+    drawBase();setFb('','');
+    const t=tasks[k],p=P[t.i];
+    P.forEach((q,i)=>{if(i!==t.i){const g=planet(i,null,false);g.setAttribute('opacity',.35);place(g,i,s0+i*50);}});
+    $('orb'+t.i).setAttribute('stroke','#ffcc33');$('orb'+t.i).setAttribute('stroke-dasharray','6 6');
+    const marks=[0,90,180,270].map((d,j)=>{
+      const g=el('g',{class:'hit'});place(g,t.i,s0+d);
+      el('circle',{r:15,fill:'#212a57',stroke:'#ffcc33','stroke-width':2},g);
+      const tx=el('text',{y:6,'text-anchor':'middle','font-size':16,'font-weight':800,fill:'#ffcc33'},g);tx.textContent='ABCD'[j];
+      return g;});
+    const pg=planet(t.i,null,true);pg.setAttribute('pointer-events','none');place(pg,t.i,s0); // deja tocar la marca A que queda debajo
+    $('controls').innerHTML=`<div class="card"><p class="qnum">Reto ${k+1} de ${tasks.length}</p><p class="q">${t.txt}</p><p class="counter">${p.n} está ahora en la posición <b>A</b>.</p><div class="next" id="nx"></div></div>`;
+    let solved=false;
+    marks.forEach((g,j)=>g.addEventListener('click',()=>{
+      if(solved)return;
+      if(j!==t.ans){mistakes++;g.querySelector('circle').setAttribute('stroke','#ff7a7a');setFb('hint','💡 Todavía no. Pista: '+t.h);return;}
+      solved=true;g.querySelector('circle').setAttribute('fill','#124a30');setFb('ok','✅ ¡Correcto! Mira cómo se mueve…');
+      const total=t.days/p.days*360;let done=0;
+      startAnim(dt=>{done=Math.min(total,done+dt*total/2.5);place(pg,t.i,s0+done);
+        if(done>=total){stopAnim();setFb('ok','✅ '+t.e);
+          const b=document.createElement('button');b.className='primary';b.textContent=k<tasks.length-1?'Siguiente reto →':'Terminar ✔';
+          b.onclick=()=>{k++;k<tasks.length?show():finish(3,mistakes);};$('nx').appendChild(b);b.focus();}});
+    }));
+  }
+  show();
+}
+
+document.querySelectorAll('.lv').forEach(b=>b.onclick=()=>go(+b.dataset.l));
+go(1);
+</script>
+</body>
+</html>
+<script>(function(){function s(){parent.postMessage({bloqueAltura:Math.ceil(document.documentElement.getBoundingClientRect().height)},"*")}addEventListener("load",s);addEventListener("resize",s);if(window.ResizeObserver)new ResizeObserver(s).observe(document.body);s()})()</script>
